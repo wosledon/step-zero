@@ -1,0 +1,18 @@
+{
+	"name": "step-zero",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "Step Code toolkit: /panel task board with ACP scheduling, /browser desktop command, and an ACP task scheduler CLI.",
+	"bin": {
+		"step-acp-scheduler": "./src/cli.mjs"
+	},
+	"scripts": {
+		"test": "node --test",
+		"smoke": "node scripts/smoke.mjs",
+		"patch": "node patch.mjs"
+	},
+	"engines": {
+		"node": ">=20"
+	}
+}

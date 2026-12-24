@@ -1,0 +1,1564 @@
+<!doctype html>
+<html lang="zh-CN">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>任务看板</title>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: #f6f7f9;
+				--panel: #ffffff;
+				--border: #e3e6ea;
+				--text: #1c1f23;
+				--muted: #6b7280;
+				--accent: #2563eb;
+				--danger: #dc2626;
+				--ok: #16a34a;
+				--warn: #d97706;
+				--code: #f3f4f6;
+				--shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					--bg: #111418;
+					--panel: #181c22;
+					--border: #2a3038;
+					--text: #e6e9ee;
+					--muted: #9aa4b2;
+					--accent: #60a5fa;
+					--danger: #f87171;
+					--ok: #4ade80;
+					--warn: #fbbf24;
+					--code: #222831;
+					--shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+				}
+			}
+			* {
+				box-sizing: border-box;
+			}
+			[hidden] {
+				display: none !important;
+			}
+			html,
+			body {
+				height: 100%;
+				margin: 0;
+			}
+			body {
+				display: flex;
+				flex-direction: column;
+				background: var(--bg);
+				color: var(--text);
+				font: 13px/1.55 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+				overflow: hidden;
+			}
+			header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+				padding: 10px 14px;
+				background: var(--panel);
+				border-bottom: 1px solid var(--border);
+				flex: none;
+			}
+			.title {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				min-width: 0;
+			}
+			.dot {
+				width: 8px;
+				height: 8px;
+				border-radius: 50%;
+				background: var(--warn);
+				flex: none;
+			}
+			.dot.online {
+				background: var(--ok);
+			}
+			.dot.offline {
+				background: var(--danger);
+			}
+			.session {
+				color: var(--muted);
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+			.actions {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				flex: none;
+			}
+			.status {
+				color: var(--muted);
+				font-size: 12px;
+			}
+			button {
+				border: 1px solid var(--border);
+				background: var(--panel);
+				color: var(--text);
+				border-radius: 7px;
+				padding: 5px 10px;
+				font: inherit;
+				cursor: pointer;
+			}
+			button:hover:not(:disabled) {
+				border-color: var(--accent);
+			}
+			button:disabled {
+				opacity: 0.5;
+				cursor: default;
+			}
+			button.primary {
+				background: var(--accent);
+				border-color: var(--accent);
+				color: #fff;
+			}
+			button.danger {
+				color: var(--danger);
+			}
+			.cwd {
+				padding: 4px 14px;
+				color: var(--muted);
+				font-size: 12px;
+				background: var(--panel);
+				border-bottom: 1px solid var(--border);
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				flex: none;
+			}
+			.cwd:empty {
+				display: none;
+			}
+			.view {
+				flex: 1;
+				min-height: 0;
+				display: flex;
+				flex-direction: column;
+			}
+			/* ---------- kanban ---------- */
+			.board-toolbar {
+				display: flex;
+				align-items: center;
+				gap: 12px;
+				flex-wrap: wrap;
+				padding: 10px 14px;
+				border-bottom: 1px solid var(--border);
+				background: var(--panel);
+				flex: none;
+			}
+			.toggle {
+				display: flex;
+				align-items: center;
+				gap: 5px;
+				color: var(--muted);
+				font-size: 12px;
+			}
+			.toggle input[type="number"] {
+				width: 52px;
+				background: var(--bg);
+				color: var(--text);
+				border: 1px solid var(--border);
+				border-radius: 6px;
+				padding: 3px 6px;
+				font: inherit;
+			}
+			.board-hint {
+				color: var(--muted);
+				font-size: 12px;
+				margin-left: auto;
+			}
+			.board {
+				flex: 1;
+				min-height: 0;
+				display: flex;
+				gap: 12px;
+				overflow-x: auto;
+				overflow-y: hidden;
+				padding: 12px 14px;
+				align-items: stretch;
+			}
+			.column {
+				width: 264px;
+				flex: none;
+				display: flex;
+				flex-direction: column;
+				min-height: 0;
+				background: var(--panel);
+				border: 1px solid var(--border);
+				border-radius: 11px;
+				transition: border-color 0.15s, background 0.15s;
+			}
+			.column.drag-over {
+				border-color: var(--accent);
+				background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+			}
+			.column-head {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 9px 11px;
+				border-bottom: 1px solid var(--border);
+				font-weight: 600;
+				font-size: 12px;
+				flex: none;
+			}
+			.column-count {
+				color: var(--muted);
+				font-weight: 400;
+				background: var(--bg);
+				border-radius: 999px;
+				padding: 1px 7px;
+				font-size: 11px;
+			}
+			.cards {
+				flex: 1;
+				min-height: 54px;
+				overflow-y: auto;
+				padding: 8px;
+				display: flex;
+				flex-direction: column;
+				gap: 8px;
+			}
+			.cards-empty {
+				color: var(--muted);
+				font-size: 12px;
+				text-align: center;
+				padding: 14px 6px;
+				border: 1px dashed var(--border);
+				border-radius: 8px;
+			}
+			.cards-divider {
+				color: var(--muted);
+				font-size: 11px;
+				font-weight: 600;
+				letter-spacing: 0.02em;
+				padding: 6px 2px 2px;
+				border-top: 1px dashed var(--border);
+				margin-top: 2px;
+			}
+			.card {
+				border: 1px solid var(--border);
+				border-radius: 9px;
+				background: var(--bg);
+				padding: 9px 10px;
+				cursor: pointer;
+				display: flex;
+				flex-direction: column;
+				gap: 5px;
+				transition: border-color 0.15s, transform 0.1s;
+			}
+			.card:hover {
+				border-color: var(--accent);
+			}
+			.card:active {
+				transform: scale(0.995);
+			}
+			.card.running {
+				border-color: var(--accent);
+				box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+			}
+			.card.blocked {
+				border-left: 3px solid var(--danger);
+			}
+			.card.session-card {
+				border-style: dashed;
+			}
+			.card-title {
+				font-weight: 600;
+				font-size: 13px;
+				overflow-wrap: anywhere;
+			}
+			.card-prompt {
+				color: var(--muted);
+				font-size: 12px;
+				display: -webkit-box;
+				-webkit-line-clamp: 2;
+				-webkit-box-orient: vertical;
+				overflow: hidden;
+				overflow-wrap: anywhere;
+			}
+			.card-meta {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+				flex-wrap: wrap;
+				color: var(--muted);
+				font-size: 11px;
+			}
+			.chip {
+				border: 1px solid var(--border);
+				border-radius: 999px;
+				padding: 0 6px;
+				font-size: 10px;
+				line-height: 17px;
+			}
+			.chip.running {
+				border-color: var(--accent);
+				color: var(--accent);
+			}
+			.chip.error {
+				border-color: var(--danger);
+				color: var(--danger);
+			}
+			.chip.ok {
+				border-color: var(--ok);
+				color: var(--ok);
+			}
+			.card-progress {
+				font-size: 11px;
+				color: var(--muted);
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				background: var(--code);
+				border-radius: 5px;
+				padding: 3px 6px;
+			}
+			/* ---------- modals ---------- */
+			.modal {
+				position: fixed;
+				inset: 0;
+				background: rgba(0, 0, 0, 0.42);
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				padding: 20px;
+				z-index: 20;
+			}
+			.modal-card {
+				width: min(640px, 100%);
+				max-height: min(86vh, 820px);
+				display: flex;
+				flex-direction: column;
+				background: var(--panel);
+				border: 1px solid var(--border);
+				border-radius: 13px;
+				box-shadow: var(--shadow);
+				overflow: hidden;
+			}
+			.detail-card {
+				width: min(760px, 100%);
+			}
+			.modal-head {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 10px;
+				padding: 12px 14px;
+				border-bottom: 1px solid var(--border);
+				flex: none;
+			}
+			.modal-head strong {
+				font-size: 14px;
+				overflow-wrap: anywhere;
+			}
+			#createForm {
+				padding: 14px;
+				display: flex;
+				flex-direction: column;
+				gap: 10px;
+				overflow-y: auto;
+			}
+			#createForm label {
+				display: flex;
+				flex-direction: column;
+				gap: 4px;
+				color: var(--muted);
+				font-size: 12px;
+			}
+			textarea,
+			input[type="text"],
+			input:not([type]),
+			select {
+				border: 1px solid var(--border);
+				border-radius: 8px;
+				background: var(--bg);
+				color: var(--text);
+				padding: 7px 9px;
+				font: inherit;
+				outline: none;
+			}
+			textarea:focus,
+			input:focus,
+			select:focus {
+				border-color: var(--accent);
+			}
+			#createForm textarea {
+				resize: vertical;
+				min-height: 110px;
+			}
+			.grid2 {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 10px;
+			}
+			.modal-actions {
+				display: flex;
+				justify-content: flex-end;
+				gap: 8px;
+				padding-top: 4px;
+			}
+			.detail-body {
+				padding: 14px;
+				overflow-y: auto;
+				display: flex;
+				flex-direction: column;
+				gap: 12px;
+			}
+			.detail-section {
+				display: flex;
+				flex-direction: column;
+				gap: 6px;
+			}
+			.detail-section h4 {
+				margin: 0;
+				font-size: 12px;
+				color: var(--muted);
+				font-weight: 600;
+			}
+			.detail-meta {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 6px 12px;
+				color: var(--muted);
+				font-size: 12px;
+			}
+			.detail-prompt,
+			.detail-result {
+				white-space: pre-wrap;
+				overflow-wrap: anywhere;
+				background: var(--code);
+				border-radius: 8px;
+				padding: 9px 10px;
+				font-size: 12px;
+				max-height: 260px;
+				overflow-y: auto;
+			}
+			.detail-error {
+				color: var(--danger);
+				background: color-mix(in srgb, var(--danger) 10%, transparent);
+				border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+				border-radius: 8px;
+				padding: 8px 10px;
+				font-size: 12px;
+				overflow-wrap: anywhere;
+			}
+			.detail-actions {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 6px;
+				align-items: center;
+			}
+			.session-actions {
+				display: flex;
+				flex-direction: column;
+				gap: 8px;
+			}
+			.session-actions textarea {
+				min-height: 64px;
+				resize: vertical;
+			}
+			.timeline {
+				display: flex;
+				flex-direction: column;
+				gap: 0;
+				padding-left: 4px;
+			}
+			.tl-item {
+				display: flex;
+				gap: 10px;
+				position: relative;
+				padding-bottom: 12px;
+			}
+			.tl-item:last-child {
+				padding-bottom: 0;
+			}
+			.tl-item::before {
+				content: "";
+				position: absolute;
+				left: 5px;
+				top: 13px;
+				bottom: 0;
+				width: 1px;
+				background: var(--border);
+			}
+			.tl-item:last-child::before {
+				display: none;
+			}
+			.tl-dot {
+				width: 11px;
+				height: 11px;
+				border-radius: 50%;
+				border: 2px solid var(--accent);
+				background: var(--panel);
+				margin-top: 3px;
+				flex: none;
+				position: relative;
+				z-index: 1;
+			}
+			.tl-dot.ok {
+				border-color: var(--ok);
+			}
+			.tl-dot.error {
+				border-color: var(--danger);
+			}
+			.tl-dot.warn {
+				border-color: var(--warn);
+			}
+			.tl-content {
+				min-width: 0;
+				flex: 1;
+			}
+			.tl-message {
+				overflow-wrap: anywhere;
+				font-size: 12px;
+			}
+			.tl-time {
+				color: var(--muted);
+				font-size: 11px;
+				font-variant-numeric: tabular-nums;
+			}
+			.tl-detail {
+				margin-top: 4px;
+			}
+			.tl-detail summary {
+				cursor: pointer;
+				color: var(--accent);
+				font-size: 11px;
+			}
+			.tl-detail pre {
+				margin: 4px 0 0;
+				padding: 8px;
+				background: var(--code);
+				border-radius: 6px;
+				overflow: auto;
+				max-height: 260px;
+				white-space: pre-wrap;
+				overflow-wrap: anywhere;
+				font: 12px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
+			}
+			.toast {
+				position: fixed;
+				right: 14px;
+				bottom: 14px;
+				max-width: 420px;
+				padding: 8px 12px;
+				border-radius: 8px;
+				background: var(--danger);
+				color: #fff;
+				font-size: 12px;
+				opacity: 0;
+				transition: opacity 0.2s;
+				pointer-events: none;
+				z-index: 40;
+			}
+			.toast.show {
+				opacity: 1;
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<div class="title">
+				<span class="dot" id="dot"></span>
+				<strong>任务看板</strong>
+				<span class="session" id="session"></span>
+			</div>
+			<div class="actions">
+				<span class="status" id="status">连接中…</span>
+				<button id="refresh" title="刷新看板与历史会话">刷新</button>
+			</div>
+		</header>
+		<div class="cwd" id="cwd"></div>
+
+		<section id="boardView" class="view">
+			<div class="board-toolbar">
+				<button id="newTask" class="primary" type="button">＋ 新建任务</button>
+				<label class="toggle"><input type="checkbox" id="autoDispatch" /> 自动调度</label>
+				<label class="toggle">并发 <input type="number" id="maxConcurrent" min="1" max="8" value="1" /></label>
+				<label class="toggle"><input type="checkbox" id="showSessions" checked /> 显示历史会话</label>
+				<span class="board-hint" id="boardHint"></span>
+			</div>
+			<div id="board" class="board"></div>
+		</section>
+
+		<div class="modal" id="createModal" hidden>
+			<div class="modal-card">
+				<div class="modal-head">
+					<strong>新建任务</strong>
+					<button type="button" data-close="createModal">关闭</button>
+				</div>
+				<form id="createForm">
+					<label
+						>标题
+						<input id="taskTitle" type="text" placeholder="留空则取 Prompt 前 60 字" />
+					</label>
+					<label
+						>Prompt
+						<textarea
+							id="taskPrompt"
+							rows="5"
+							required
+							placeholder="任务描述，将作为 ACP agent 的 prompt"
+						></textarea>
+					</label>
+					<div class="grid2">
+						<label
+							>工作目录
+							<input id="taskCwd" type="text" placeholder="默认当前会话 cwd" />
+						</label>
+						<label
+							>初始状态
+							<select id="taskStatus">
+								<option value="planning">待规划</option>
+								<option value="todo">待办（自动调度）</option>
+							</select>
+						</label>
+						<label
+							>模型（可选）
+							<input id="taskModel" type="text" placeholder="如 step/step-5" />
+						</label>
+						<label
+							>推理强度（可选）
+							<select id="taskThinking">
+								<option value="">默认</option>
+								<option value="off">off</option>
+								<option value="low">low</option>
+								<option value="medium">medium</option>
+								<option value="high">high</option>
+							</select>
+						</label>
+					</div>
+					<div class="modal-actions">
+						<button type="button" data-close="createModal">取消</button>
+						<button type="submit" class="primary">创建</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<div class="modal" id="detailModal" hidden>
+			<div class="modal-card detail-card">
+				<div class="modal-head">
+					<strong id="detailTitle">详情</strong>
+					<button type="button" data-close="detailModal">关闭</button>
+				</div>
+				<div id="detailBody" class="detail-body"></div>
+			</div>
+		</div>
+
+		<div class="toast" id="toast"></div>
+		<script>
+			const token = new URLSearchParams(location.search).get("token") || "";
+			const COLUMNS = [
+				{ id: "planning", label: "待规划" },
+				{ id: "todo", label: "待办" },
+				{ id: "in_progress", label: "进行中" },
+				{ id: "review", label: "审核中" },
+				{ id: "blocked", label: "已阻塞" },
+				{ id: "done", label: "已完成" },
+				{ id: "archived", label: "已归档" },
+			];
+			const STATUS_LABELS = Object.fromEntries(COLUMNS.map((column) => [column.id, column.label]));
+			const state = {
+				board: {
+					settings: { maxConcurrent: 1, autoDispatch: true },
+					tasks: [],
+					activeIds: [],
+				},
+				boardLoaded: false,
+				sessions: [],
+				sessionsLoaded: false,
+				showSessions: true,
+				detailMode: null,
+				detailTaskId: null,
+				detailSessionId: null,
+				sessionDetail: null,
+				sessionLoading: false,
+				sessionError: null,
+				sessionPrompt: "",
+				sessionCwd: "",
+				draggingId: null,
+				sessionName: null,
+				cwd: null,
+			};
+
+			const el = {
+				dot: document.getElementById("dot"),
+				session: document.getElementById("session"),
+				status: document.getElementById("status"),
+				cwd: document.getElementById("cwd"),
+				board: document.getElementById("board"),
+				newTask: document.getElementById("newTask"),
+				autoDispatch: document.getElementById("autoDispatch"),
+				maxConcurrent: document.getElementById("maxConcurrent"),
+				showSessions: document.getElementById("showSessions"),
+				boardHint: document.getElementById("boardHint"),
+				refresh: document.getElementById("refresh"),
+				toast: document.getElementById("toast"),
+				createModal: document.getElementById("createModal"),
+				createForm: document.getElementById("createForm"),
+				taskTitle: document.getElementById("taskTitle"),
+				taskPrompt: document.getElementById("taskPrompt"),
+				taskCwd: document.getElementById("taskCwd"),
+				taskStatus: document.getElementById("taskStatus"),
+				taskModel: document.getElementById("taskModel"),
+				taskThinking: document.getElementById("taskThinking"),
+				detailModal: document.getElementById("detailModal"),
+				detailTitle: document.getElementById("detailTitle"),
+				detailBody: document.getElementById("detailBody"),
+			};
+
+			let toastTimer = null;
+			function showError(message) {
+				el.toast.textContent = message;
+				el.toast.classList.add("show");
+				if (toastTimer) clearTimeout(toastTimer);
+				toastTimer = setTimeout(() => el.toast.classList.remove("show"), 4000);
+			}
+
+			async function api(path, options = {}) {
+				const url = path + (path.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(token);
+				const response = await fetch(url, options);
+				let data = null;
+				try {
+					data = await response.json();
+				} catch {
+					data = null;
+				}
+				if (!response.ok || data?.ok === false) {
+					throw new Error(data?.error || response.statusText || "request failed");
+				}
+				return data;
+			}
+
+			function formatTime(iso) {
+				if (!iso) return "";
+				const date = new Date(iso);
+				if (Number.isNaN(date.getTime())) return "";
+				return date.toLocaleString([], {
+					month: "2-digit",
+					day: "2-digit",
+					hour: "2-digit",
+					minute: "2-digit",
+					second: "2-digit",
+					hour12: false,
+				});
+			}
+
+			function setConnected(online) {
+				el.dot.classList.toggle("online", online);
+				el.dot.classList.toggle("offline", !online);
+				el.status.textContent = online ? "已连接" : "重连中…";
+			}
+
+			function updateHeader() {
+				el.session.textContent = state.sessionName ? `· ${state.sessionName}` : "";
+				el.cwd.textContent = state.cwd ? `cwd: ${state.cwd}` : "";
+			}
+
+			function taskById(id) {
+				return (state.board.tasks || []).find((task) => task.id === id) || null;
+			}
+
+			/* ---------------- data ---------------- */
+
+			async function refreshBoard() {
+				try {
+					const data = await api("/api/board");
+					state.board = {
+						settings: data.settings || { maxConcurrent: 1, autoDispatch: true },
+						tasks: Array.isArray(data.tasks) ? data.tasks : [],
+						activeIds: Array.isArray(data.activeIds) ? data.activeIds : [],
+					};
+					state.boardLoaded = true;
+					renderBoard();
+				} catch (error) {
+					showError(error instanceof Error ? error.message : String(error));
+				}
+			}
+
+			async function refreshSessions() {
+				try {
+					const data = await api("/api/sessions");
+					state.sessions = Array.isArray(data.sessions) ? data.sessions : [];
+					state.sessionsLoaded = true;
+					renderBoard();
+				} catch (error) {
+					showError(error instanceof Error ? error.message : String(error));
+				}
+			}
+
+			async function refreshAll() {
+				await Promise.all([refreshBoard(), refreshSessions()]);
+			}
+
+			let sessionsTimer = null;
+			function scheduleSessionsRefresh() {
+				if (sessionsTimer) clearTimeout(sessionsTimer);
+				sessionsTimer = setTimeout(() => {
+					sessionsTimer = null;
+					void refreshSessions();
+				}, 800);
+			}
+
+			/* ---------------- board ---------------- */
+
+			function createCard(task) {
+				const card = document.createElement("article");
+				card.className = `card${task.active ? " running" : ""}${task.status === "blocked" ? " blocked" : ""}`;
+				card.draggable = true;
+				card.dataset.taskId = task.id;
+
+				const title = document.createElement("div");
+				title.className = "card-title";
+				title.textContent = task.title || task.id;
+				card.appendChild(title);
+
+				if (task.prompt) {
+					const prompt = document.createElement("div");
+					prompt.className = "card-prompt";
+					prompt.textContent = task.prompt;
+					card.appendChild(prompt);
+				}
+
+				const meta = document.createElement("div");
+				meta.className = "card-meta";
+				if (task.active) {
+					const chip = document.createElement("span");
+					chip.className = "chip running";
+					chip.textContent = "运行中";
+					meta.appendChild(chip);
+				}
+				if (task.status === "blocked" && task.error) {
+					const chip = document.createElement("span");
+					chip.className = "chip error";
+					chip.textContent = "阻塞";
+					meta.appendChild(chip);
+				}
+				if (task.status === "review") {
+					const chip = document.createElement("span");
+					chip.className = "chip";
+					chip.textContent = "待审核";
+					meta.appendChild(chip);
+				}
+				if (task.model) {
+					const chip = document.createElement("span");
+					chip.className = "chip";
+					chip.textContent = task.model;
+					meta.appendChild(chip);
+				}
+				if (task.attempts > 0) {
+					const chip = document.createElement("span");
+					chip.className = "chip";
+					chip.textContent = `#${task.attempts}`;
+					meta.appendChild(chip);
+				}
+				const time = document.createElement("span");
+				time.textContent = formatTime(task.updatedAt || task.createdAt);
+				meta.appendChild(time);
+				card.appendChild(meta);
+
+				if (task.active && task.progressText) {
+					const progress = document.createElement("div");
+					progress.className = "card-progress";
+					progress.textContent = task.progressText.replace(/\s+/g, " ").slice(-160);
+					card.appendChild(progress);
+				} else if (task.status === "blocked" && task.error) {
+					const error = document.createElement("div");
+					error.className = "card-progress";
+					error.textContent = task.error.slice(0, 160);
+					card.appendChild(error);
+				} else if (task.result?.text) {
+					const preview = document.createElement("div");
+					preview.className = "card-progress";
+					preview.textContent = task.result.text.replace(/\s+/g, " ").slice(0, 160);
+					card.appendChild(preview);
+				}
+
+				card.addEventListener("click", () => {
+					if (state.draggingId) return;
+					openDetail(task.id);
+				});
+				card.addEventListener("dragstart", (event) => {
+					state.draggingId = task.id;
+					event.dataTransfer.effectAllowed = "move";
+					event.dataTransfer.setData("text/plain", task.id);
+				});
+				card.addEventListener("dragend", () => {
+					state.draggingId = null;
+					for (const column of el.board.querySelectorAll(".column.drag-over")) {
+						column.classList.remove("drag-over");
+					}
+				});
+				return card;
+			}
+
+			function createSessionCard(session) {
+				const card = document.createElement("article");
+				card.className = "card session-card";
+				card.dataset.sessionId = session.id;
+
+				const title = document.createElement("div");
+				title.className = "card-title";
+				title.textContent = session.title || session.id;
+				card.appendChild(title);
+
+				if (session.lastUserPrompt) {
+					const prompt = document.createElement("div");
+					prompt.className = "card-prompt";
+					prompt.textContent = session.lastUserPrompt;
+					card.appendChild(prompt);
+				}
+
+				const meta = document.createElement("div");
+				meta.className = "card-meta";
+				const chip = document.createElement("span");
+				chip.className = "chip";
+				chip.textContent = "历史会话";
+				meta.appendChild(chip);
+				const time = document.createElement("span");
+				time.textContent = formatTime(session.updatedAt);
+				meta.appendChild(time);
+				card.appendChild(meta);
+
+				if (session.cwd) {
+					const cwd = document.createElement("div");
+					cwd.className = "card-progress";
+					cwd.textContent = session.cwd;
+					card.appendChild(cwd);
+				}
+
+				card.addEventListener("click", () => {
+					void openSessionDetail(session.id);
+				});
+				return card;
+			}
+
+			function renderBoard() {
+				const tasks = state.board.tasks || [];
+				const sessions = state.sessions || [];
+				el.board.textContent = "";
+				for (const columnDef of COLUMNS) {
+					const column = document.createElement("section");
+					column.className = "column";
+					column.dataset.status = columnDef.id;
+
+					const head = document.createElement("div");
+					head.className = "column-head";
+					const label = document.createElement("span");
+					label.textContent = columnDef.label;
+					const count = document.createElement("span");
+					count.className = "column-count";
+					const columnTasks = tasks
+						.filter((task) => task.status === columnDef.id)
+						.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+					const showSessionCards = columnDef.id === "archived" && state.showSessions;
+					count.textContent = String(columnTasks.length + (showSessionCards ? sessions.length : 0));
+					head.appendChild(label);
+					head.appendChild(count);
+					column.appendChild(head);
+
+					const cards = document.createElement("div");
+					cards.className = "cards";
+					if (columnTasks.length === 0 && !(showSessionCards && sessions.length > 0)) {
+						const empty = document.createElement("div");
+						empty.className = "cards-empty";
+						empty.textContent = "暂无任务";
+						cards.appendChild(empty);
+					} else {
+						for (const task of columnTasks) cards.appendChild(createCard(task));
+						if (showSessionCards && sessions.length > 0) {
+							const divider = document.createElement("div");
+							divider.className = "cards-divider";
+							divider.textContent = `历史会话 (${sessions.length})`;
+							cards.appendChild(divider);
+							for (const session of sessions) cards.appendChild(createSessionCard(session));
+						}
+					}
+					column.appendChild(cards);
+					el.board.appendChild(column);
+				}
+
+				el.autoDispatch.checked = Boolean(state.board.settings?.autoDispatch);
+				el.maxConcurrent.value = String(state.board.settings?.maxConcurrent ?? 1);
+				el.showSessions.checked = state.showSessions;
+				const activeCount = (state.board.activeIds || []).length;
+				el.boardHint.textContent = state.boardLoaded
+					? `共 ${tasks.length} 个任务${state.showSessions ? ` · ${sessions.length} 个历史会话` : ""}${activeCount ? ` · ${activeCount} 个运行中` : ""}`
+					: "加载中…";
+				if (state.detailMode === "task") renderDetail();
+			}
+
+			async function moveTask(id, status) {
+				try {
+					await api(`/api/tasks/${encodeURIComponent(id)}`, {
+						method: "PATCH",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({ status }),
+					});
+					await refreshBoard();
+				} catch (error) {
+					showError(error instanceof Error ? error.message : String(error));
+				}
+			}
+
+			async function startTask(id) {
+				try {
+					await api(`/api/tasks/${encodeURIComponent(id)}/start`, { method: "POST" });
+					await refreshBoard();
+				} catch (error) {
+					showError(error instanceof Error ? error.message : String(error));
+				}
+			}
+
+			async function cancelTask(id) {
+				try {
+					await api(`/api/tasks/${encodeURIComponent(id)}/cancel`, { method: "POST" });
+					await refreshBoard();
+				} catch (error) {
+					showError(error instanceof Error ? error.message : String(error));
+				}
+			}
+
+			async function deleteTask(id) {
+				const task = taskById(id);
+				if (!window.confirm(`确定删除任务「${task?.title || id}」？`)) return;
+				try {
+					await api(`/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
+					if (state.detailMode === "task" && state.detailTaskId === id) closeModal("detailModal");
+					await refreshBoard();
+				} catch (error) {
+					showError(error instanceof Error ? error.message : String(error));
+				}
+			}
+
+			async function updateSettings(patch) {
+				try {
+					const data = await api("/api/board/settings", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify(patch),
+					});
+					state.board.settings = data.settings || state.board.settings;
+					renderBoard();
+				} catch (error) {
+					showError(error instanceof Error ? error.message : String(error));
+					renderBoard();
+				}
+			}
+
+			/* ---------------- modals / details ---------------- */
+
+			function actionButton(label, onClick, className = "") {
+				const button = document.createElement("button");
+				button.type = "button";
+				button.textContent = label;
+				if (className) button.className = className;
+				button.addEventListener("click", () => void onClick());
+				return button;
+			}
+
+			function openCreate() {
+				el.createForm.reset();
+				el.taskCwd.placeholder = state.cwd ? `默认：${state.cwd}` : "默认当前会话 cwd";
+				el.createModal.hidden = false;
+				el.taskTitle.focus();
+			}
+
+			function closeModal(id) {
+				const modal = document.getElementById(id);
+				if (!modal) return;
+				modal.hidden = true;
+				if (id === "detailModal") {
+					state.detailMode = null;
+					state.detailTaskId = null;
+					state.detailSessionId = null;
+					state.sessionDetail = null;
+				}
+			}
+
+			function openDetail(id) {
+				state.detailMode = "task";
+				state.detailTaskId = id;
+				state.detailSessionId = null;
+				renderDetail();
+				el.detailModal.hidden = false;
+			}
+
+			async function openSessionDetail(id) {
+				state.detailMode = "session";
+				state.detailSessionId = id;
+				state.detailTaskId = null;
+				state.sessionDetail = null;
+				state.sessionLoading = true;
+				state.sessionError = null;
+				state.sessionPrompt = "";
+				const summary = (state.sessions || []).find((session) => session.id === id);
+				state.sessionCwd = summary?.cwd || "";
+				renderDetail();
+				el.detailModal.hidden = false;
+				try {
+					const data = await api(`/api/sessions/${encodeURIComponent(id)}`);
+					if (state.detailSessionId !== id) return;
+					state.sessionDetail = data.session;
+					state.sessionCwd = data.session?.cwd || state.sessionCwd;
+				} catch (error) {
+					if (state.detailSessionId !== id) return;
+					state.sessionError = error instanceof Error ? error.message : String(error);
+				} finally {
+					if (state.detailSessionId === id) {
+						state.sessionLoading = false;
+						renderDetail();
+					}
+				}
+			}
+
+			async function importSession(resume) {
+				const detail = state.sessionDetail;
+				if (!detail) return;
+				try {
+					const data = await api(`/api/sessions/${encodeURIComponent(detail.id)}/import`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({
+							resume,
+							status: resume ? "todo" : "planning",
+							prompt: state.sessionPrompt,
+							cwd: state.sessionCwd,
+						}),
+					});
+					await refreshBoard();
+					if (data?.task?.id) openDetail(data.task.id);
+					scheduleSessionsRefresh();
+				} catch (error) {
+					showError(error instanceof Error ? error.message : String(error));
+				}
+			}
+
+			function renderDetail() {
+				if (state.detailMode === "session") renderSessionDetail();
+				else if (state.detailMode === "task") renderTaskDetail();
+			}
+
+			function renderTimelineInto(parent, items) {
+				const timeline = document.createElement("div");
+				timeline.className = "timeline";
+				if (!items.length) {
+					const empty = document.createElement("div");
+					empty.className = "cards-empty";
+					empty.textContent = "暂无时间线记录";
+					timeline.appendChild(empty);
+					parent.appendChild(timeline);
+					return;
+				}
+				for (const item of items) {
+					const row = document.createElement("div");
+					row.className = "tl-item";
+					const dot = document.createElement("span");
+					dot.className = "tl-dot";
+					if (item.type === "completed" || item.type === "created" || item.type === "assistant") {
+						dot.classList.add("ok");
+					}
+					if (item.type === "failed" || item.type === "cancelled" || item.level === "error") {
+						dot.classList.add("error");
+					}
+					if (
+						item.type === "blocked" ||
+						item.type === "permission" ||
+						item.type === "imported" ||
+						item.type === "resume"
+					) {
+						dot.classList.add("warn");
+					}
+					const content = document.createElement("div");
+					content.className = "tl-content";
+					const message = document.createElement("div");
+					message.className = "tl-message";
+					message.textContent = item.message || item.type || "";
+					content.appendChild(message);
+					if (item.detail && item.detail !== item.message) {
+						const details = document.createElement("details");
+						details.className = "tl-detail";
+						const summary = document.createElement("summary");
+						summary.textContent = "展开内容";
+						const pre = document.createElement("pre");
+						pre.textContent = item.detail;
+						details.appendChild(summary);
+						details.appendChild(pre);
+						content.appendChild(details);
+					}
+					const time = document.createElement("div");
+					time.className = "tl-time";
+					time.textContent = formatTime(item.at);
+					content.appendChild(time);
+					row.appendChild(dot);
+					row.appendChild(content);
+					timeline.appendChild(row);
+				}
+				parent.appendChild(timeline);
+			}
+
+			function renderTaskDetail() {
+				const task = taskById(state.detailTaskId);
+				if (!task) {
+					el.detailModal.hidden = true;
+					state.detailMode = null;
+					return;
+				}
+				el.detailTitle.textContent = task.title || task.id;
+				const body = el.detailBody;
+				body.textContent = "";
+
+				const meta = document.createElement("div");
+				meta.className = "detail-meta";
+				const chips = document.createElement("span");
+				chips.className = "chip";
+				chips.textContent = STATUS_LABELS[task.status] || task.status;
+				meta.appendChild(chips);
+				if (task.active) {
+					const activeChip = document.createElement("span");
+					activeChip.className = "chip running";
+					activeChip.textContent = "运行中";
+					meta.appendChild(activeChip);
+				}
+				const metaItems = [
+					`ID: ${task.id}`,
+					`cwd: ${task.cwd}`,
+					task.model ? `模型: ${task.model}` : null,
+					task.thinking ? `思考: ${task.thinking}` : null,
+					`尝试: ${task.attempts ?? 0}`,
+					`创建: ${formatTime(task.createdAt)}`,
+					task.startedAt ? `开始: ${formatTime(task.startedAt)}` : null,
+					task.finishedAt ? `结束: ${formatTime(task.finishedAt)}` : null,
+				].filter(Boolean);
+				for (const item of metaItems) {
+					const span = document.createElement("span");
+					span.textContent = item;
+					meta.appendChild(span);
+				}
+				body.appendChild(meta);
+
+				const linkedSession = task.sessionId || task.resumeSessionId || task.sourceSessionId;
+				if (linkedSession) {
+					const sessionSection = document.createElement("div");
+					sessionSection.className = "detail-section";
+					const sessionTitle = document.createElement("h4");
+					sessionTitle.textContent = "StepCode 会话";
+					const sessionRow = document.createElement("div");
+					sessionRow.className = "detail-actions";
+					const sessionInfo = document.createElement("span");
+					sessionInfo.className = "tl-time";
+					sessionInfo.textContent = linkedSession;
+					sessionRow.appendChild(sessionInfo);
+					sessionRow.appendChild(
+						actionButton("查看会话", () => openSessionDetail(linkedSession)),
+					);
+					sessionSection.appendChild(sessionTitle);
+					sessionSection.appendChild(sessionRow);
+					body.appendChild(sessionSection);
+				}
+
+				const promptSection = document.createElement("div");
+				promptSection.className = "detail-section";
+				const promptTitle = document.createElement("h4");
+				promptTitle.textContent = "Prompt";
+				const promptBox = document.createElement("div");
+				promptBox.className = "detail-prompt";
+				promptBox.textContent = task.prompt || "";
+				promptSection.appendChild(promptTitle);
+				promptSection.appendChild(promptBox);
+				body.appendChild(promptSection);
+
+				if (task.error) {
+					const errorBox = document.createElement("div");
+					errorBox.className = "detail-error";
+					errorBox.textContent = `错误：${task.error}`;
+					body.appendChild(errorBox);
+				}
+
+				if (task.active && task.progressText) {
+					const progressSection = document.createElement("div");
+					progressSection.className = "detail-section";
+					const progressTitle = document.createElement("h4");
+					progressTitle.textContent = "实时输出";
+					const progressBox = document.createElement("div");
+					progressBox.className = "detail-result";
+					progressBox.textContent = task.progressText;
+					progressSection.appendChild(progressTitle);
+					progressSection.appendChild(progressBox);
+					body.appendChild(progressSection);
+				}
+
+				if (task.result?.text) {
+					const resultSection = document.createElement("div");
+					resultSection.className = "detail-section";
+					const resultTitle = document.createElement("h4");
+					resultTitle.textContent = "执行结果";
+					const resultBox = document.createElement("div");
+					resultBox.className = "detail-result";
+					resultBox.textContent = task.result.text;
+					resultSection.appendChild(resultTitle);
+					resultSection.appendChild(resultBox);
+					body.appendChild(resultSection);
+				}
+
+				const actions = document.createElement("div");
+				actions.className = "detail-actions";
+				if (task.active) {
+					actions.appendChild(actionButton("取消执行", () => cancelTask(task.id), "danger"));
+				} else {
+					if (task.status !== "archived") {
+						actions.appendChild(actionButton("立即执行", () => startTask(task.id), "primary"));
+					}
+					const moves = [];
+					if (task.status === "planning") moves.push(["todo", "移到待办"]);
+					if (task.status === "todo") moves.push(["planning", "移回待规划"]);
+					if (task.status === "review") {
+						moves.push(["done", "通过 → 已完成"]);
+						moves.push(["todo", "退回 → 待办"]);
+						moves.push(["blocked", "标记阻塞"]);
+						moves.push(["archived", "归档"]);
+					}
+					if (task.status === "blocked") {
+						moves.push(["todo", "重试 → 待办"]);
+						moves.push(["archived", "归档"]);
+					}
+					if (task.status === "done") {
+						moves.push(["archived", "归档"]);
+						moves.push(["todo", "退回 → 待办"]);
+					}
+					if (task.status === "archived") moves.push(["planning", "恢复 → 待规划"]);
+					if (task.status === "in_progress") moves.push(["blocked", "标记阻塞"]);
+					for (const [status, label] of moves) {
+						actions.appendChild(actionButton(label, () => moveTask(task.id, status)));
+					}
+					actions.appendChild(actionButton("删除", () => deleteTask(task.id), "danger"));
+				}
+				body.appendChild(actions);
+
+				const timelineSection = document.createElement("div");
+				timelineSection.className = "detail-section";
+				const timelineTitle = document.createElement("h4");
+				timelineTitle.textContent = "时间线";
+				timelineSection.appendChild(timelineTitle);
+				renderTimelineInto(timelineSection, Array.isArray(task.timeline) ? task.timeline : []);
+				body.appendChild(timelineSection);
+			}
+
+			function renderSessionDetail() {
+				el.detailTitle.textContent = "历史会话";
+				const body = el.detailBody;
+				body.textContent = "";
+				if (state.sessionLoading) {
+					const loading = document.createElement("div");
+					loading.className = "cards-empty";
+					loading.textContent = "加载会话中…";
+					body.appendChild(loading);
+					return;
+				}
+				if (state.sessionError) {
+					const error = document.createElement("div");
+					error.className = "detail-error";
+					error.textContent = `加载失败：${state.sessionError}`;
+					body.appendChild(error);
+					return;
+				}
+				const detail = state.sessionDetail;
+				if (!detail) return;
+
+				el.detailTitle.textContent = detail.title || detail.id;
+
+				const meta = document.createElement("div");
+				meta.className = "detail-meta";
+				for (const item of [
+					`ID: ${detail.id}`,
+					detail.cwd ? `cwd: ${detail.cwd}` : null,
+					detail.model ? `模型: ${detail.model}` : null,
+					`创建: ${formatTime(detail.createdAt)}`,
+					`更新: ${formatTime(detail.updatedAt)}`,
+				].filter(Boolean)) {
+					const span = document.createElement("span");
+					span.textContent = item;
+					meta.appendChild(span);
+				}
+				body.appendChild(meta);
+
+				const actions = document.createElement("div");
+				actions.className = "session-actions";
+				const cwdInput = document.createElement("input");
+				cwdInput.type = "text";
+				cwdInput.placeholder = "工作目录（默认使用会话 cwd）";
+				cwdInput.value = state.sessionCwd || "";
+				cwdInput.addEventListener("input", () => {
+					state.sessionCwd = cwdInput.value;
+				});
+				const promptInput = document.createElement("textarea");
+				promptInput.placeholder = "导入为任务 / 继续执行时发送的 Prompt；留空则使用上一条用户消息或“继续上次的任务”";
+				promptInput.value = state.sessionPrompt || "";
+				promptInput.addEventListener("input", () => {
+					state.sessionPrompt = promptInput.value;
+				});
+				const row = document.createElement("div");
+				row.className = "detail-actions";
+				row.appendChild(actionButton("导入为任务", () => importSession(false)));
+				row.appendChild(actionButton("继续执行（resume）", () => importSession(true), "primary"));
+				actions.appendChild(cwdInput);
+				actions.appendChild(promptInput);
+				actions.appendChild(row);
+				body.appendChild(actions);
+
+				const timelineSection = document.createElement("div");
+				timelineSection.className = "detail-section";
+				const timelineTitle = document.createElement("h4");
+				timelineTitle.textContent = "会话时间线";
+				timelineSection.appendChild(timelineTitle);
+				renderTimelineInto(timelineSection, Array.isArray(detail.timeline) ? detail.timeline : []);
+				body.appendChild(timelineSection);
+			}
+
+			/* ---------------- SSE events ---------------- */
+
+			function handleEvent(event) {
+				switch (event.type) {
+					case "status":
+						if (event.sessionName !== undefined) state.sessionName = event.sessionName;
+						updateHeader();
+						break;
+					case "reset":
+						void refreshAll();
+						break;
+					case "board":
+						if (event.board) {
+							state.board = {
+								settings: event.board.settings || state.board.settings,
+								tasks: Array.isArray(event.board.tasks) ? event.board.tasks : [],
+								activeIds: Array.isArray(event.board.activeIds) ? event.board.activeIds : [],
+							};
+							state.boardLoaded = true;
+							renderBoard();
+							scheduleSessionsRefresh();
+						}
+						break;
+					case "task_progress": {
+						const task = event.task;
+						if (!task) break;
+						const tasks = state.board.tasks || [];
+						const index = tasks.findIndex((item) => item.id === task.id);
+						if (index >= 0) tasks[index] = task;
+						else tasks.push(task);
+						state.board.tasks = tasks;
+						renderBoard();
+						break;
+					}
+					case "error":
+						showError(event.message || "未知错误");
+						break;
+					default:
+						break;
+				}
+			}
+
+			/* ---------------- wiring ---------------- */
+
+			el.refresh.addEventListener("click", () => void refreshAll());
+			el.newTask.addEventListener("click", () => openCreate());
+			el.autoDispatch.addEventListener("change", () => {
+				void updateSettings({ autoDispatch: el.autoDispatch.checked });
+			});
+			el.maxConcurrent.addEventListener("change", () => {
+				void updateSettings({ maxConcurrent: Number(el.maxConcurrent.value) });
+			});
+			el.showSessions.addEventListener("change", () => {
+				state.showSessions = el.showSessions.checked;
+				renderBoard();
+			});
+			el.createForm.addEventListener("submit", async (event) => {
+				event.preventDefault();
+				const payload = {
+					title: el.taskTitle.value,
+					prompt: el.taskPrompt.value,
+					cwd: el.taskCwd.value,
+					status: el.taskStatus.value,
+				};
+				if (el.taskModel.value.trim()) payload.model = el.taskModel.value.trim();
+				if (el.taskThinking.value) payload.thinking = el.taskThinking.value;
+				try {
+					await api("/api/tasks", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify(payload),
+					});
+					closeModal("createModal");
+					await refreshBoard();
+				} catch (error) {
+					showError(error instanceof Error ? error.message : String(error));
+				}
+			});
+
+			for (const button of document.querySelectorAll("[data-close]")) {
+				button.addEventListener("click", () => closeModal(button.dataset.close));
+			}
+			for (const modal of document.querySelectorAll(".modal")) {
+				modal.addEventListener("click", (event) => {
+					if (event.target === modal) closeModal(modal.id);
+				});
+			}
+			document.addEventListener("keydown", (event) => {
+				if (event.key === "Escape") {
+					for (const modal of document.querySelectorAll(".modal:not([hidden])")) {
+						closeModal(modal.id);
+					}
+				}
+			});
+
+			el.board.addEventListener("dragover", (event) => {
+				const column = event.target.closest(".column");
+				if (!column) return;
+				event.preventDefault();
+				for (const item of el.board.querySelectorAll(".column.drag-over")) {
+					if (item !== column) item.classList.remove("drag-over");
+				}
+				column.classList.add("drag-over");
+			});
+			el.board.addEventListener("drop", (event) => {
+				const column = event.target.closest(".column");
+				if (!column) return;
+				event.preventDefault();
+				column.classList.remove("drag-over");
+				const id = event.dataTransfer.getData("text/plain") || state.draggingId;
+				const status = column.dataset.status;
+				state.draggingId = null;
+				if (!id || !status) return;
+				const task = taskById(id);
+				if (task && task.status !== status) void moveTask(id, status);
+			});
+
+			const events = new EventSource("/api/events?token=" + encodeURIComponent(token));
+			events.onopen = () => {
+				setConnected(true);
+				void refreshAll();
+			};
+			events.onerror = () => setConnected(false);
+			events.onmessage = (message) => {
+				let event;
+				try {
+					event = JSON.parse(message.data);
+				} catch {
+					return;
+				}
+				handleEvent(event);
+			};
+
+			// The SSE connection sends the initial status/board events; fetch once immediately too.
+			void refreshAll();
+		</script>
+	</body>
+</html>
